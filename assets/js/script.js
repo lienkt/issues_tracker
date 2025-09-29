@@ -1,166 +1,135 @@
-const API_BASE_URL = "https://tony-auth-express-vdee.vercel.app/api/todo";
+const API_BASE_URL = "https://tony-auth-express-vdee.vercel.app";
 
-async function addIssue(issue) {
-  const url = `${API_BASE_URL}`;
+class HttpRequest {
+  constructor() {
+    this.api = API_BASE_URL
+  }
 
-  try {
-    const response = await fetch(url, {
-      method: "POST",
+  async get({ url, bodyData, ...options }) {
+    const data = await fetch(this.api + url, {
+      method: 'GET',
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        data: issue,
-      }),
+      body: bodyData,
+      ...options
     });
+    const result = await data.json();
+    return result;
+  }
 
-    if (!response.ok) {
-      throw new Error(`HTTP error! Status: ${response.status}`);
-    }
+  async post({ url, bodyData, ...options }) {
+    const data = await fetch(this.api + url, {
+      method: 'POST',
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: bodyData,
+      ...options
+    });
+    const result = await data.json();
+    return result;
+  }
 
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    console.error("Failed to post issue:", error);
-    return null;
+  async update({ url, bodyData, ...options }) {
+    const data = await fetch(this.api + url, {
+      method: 'PUT',
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: bodyData,
+      ...options
+    });
+    const result = await data.json();
+    return result;
+  }
+
+  async delete({ url, bodyData, ...options }) {
+    const data = await fetch(this.api + url, {
+      method: 'DELETE',
+      headers: {
+        "Content-Type": "application/json",
+      },
+      ...options
+    });
+    const result = await data.json();
+    return result;
   }
 }
-async function handleAddIssue(issueData) {
-  const result = await addIssue(issueData);
 
-  if (result && result.isSucess === true) {
+const httpRequest = new HttpRequest();
+
+async function handleAddIssue({ title, description, author, severity }) {
+  const result = await httpRequest.post({
+    url: '/api/todo',
+    bodyData: JSON.stringify({
+      data: {
+        title,
+        description,
+        author,
+        severity,
+        status: 'new'
+      }
+    })
+  });
+  if (result && result.isSucess) {
     alert("Add issue successfully!");
+    document.getElementById("issue-form").reset();
 
+    const data = await fetchIssues();
     setCurrentPage(1);
-    fetchIssues(currentPage, itemsPerPage).then((result) => {
-      setIssues(result.data);
-      setTotalPages(Math.ceil(result.total / itemsPerPage));
-      setTotalItems(result.total);
-      // Reset form
-      document.getElementById("issue-form").reset();
-      // Render again
-      renderIssues(
-        issues,
-        setIssues,
-        totalPages,
-        currentPage,
-        setCurrentPage,
-        itemsPerPage,
-        totalItems
-      );
-    });
+    setIssues(data.data)
+    setTotalPages(Math.ceil(data.total / itemsPerPage));
+    setTotalItems(data.total);
+
+    renderIssues(issues)
   } else {
     alert("Failed to add issue. Try again later.");
   }
 }
 
 async function deleteIssue(id) {
-  const url = `${API_BASE_URL}/${id}`;
-
   try {
-    const response = await fetch(url, {
-      method: "DELETE",
+    const response = await httpRequest.delete({
+      url: `/api/todo/${id}`
     });
 
-    if (!response.ok) {
+    if (response && !response.isSucess) {
       throw new Error(`HTTP error! Status: ${response.status}`);
     }
 
-    const data = await response.json();
-    return data;
+    alert("Delete issue successfully!");
+
+    const data = await fetchIssues();
+    setCurrentPage(1);
+    setIssues(data.data)
+    setTotalPages(Math.ceil(data.total / itemsPerPage));
+    setTotalItems(data.total);
+    renderIssues(issues)
   } catch (error) {
     console.error("Failed to delete todo:", error);
     return null;
   }
 }
 
-async function handleDelete(id) {
-  const confirmDelete = confirm("Are you sure you want to delete this todo?");
-  if (!confirmDelete) return;
-
-  const result = await deleteIssue(id);
-
-  if (result && result.success === true) {
-    alert("Todo deleted successfully!");
-
-    // Refresh the todo list
-    const refreshed = await fetchIssues(currentPage, itemsPerPage);
-    if (refreshed) {
-      setIssues(refreshed.data);
-      setTotalPages(Math.ceil(refreshed.total / itemsPerPage));
-      setTotalItems(refreshed.total);
-
-      renderIssues(
-        refreshed.data,
-        setIssues,
-        totalPages,
-        currentPage,
-        setCurrentPage,
-        itemsPerPage,
-        refreshed.total
-      );
-    }
-  } else {
-    alert("Failed to delete todo. Please try again later.");
-  }
-}
-
-// function toggleIssueStatus(issues, id) {
-//   return issues.map((issue) =>
-//     issue.id === id
-//       ? { ...issue, status: issue.status === "open" ? "closed" : "open" }
-//       : issue
-//   );
-// }
-async function updateIssue(id, updatedData) {
-  const url = `${API_BASE_URL}/${id}`;
-
-  try {
-    const response = await fetch(url, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        data: updatedData,
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! Status: ${response.status}`);
-    }
-
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    console.error("Failed to update todo:", error);
-    return null;
-  }
-}
-
 async function handleUpdate(id, updatedData) {
-  const result = await updateIssue(id, updatedData);
+  const result = await httpRequest.update({
+    url: `/api/todo/${id}`,
+    bodyData: JSON.stringify({
+      data: { ...updatedData }
+    })
+  })
 
-  if (result && result.success === true) {
+  if (result && result.isSucess === true) {
     alert("Todo updated successfully!");
 
     // Refresh the todo list after update
-    const refreshed = await fetchIssues(currentPage, itemsPerPage);
-    if (refreshed) {
-      setIssues(refreshed.data);
-      setTotalPages(Math.ceil(refreshed.total / itemsPerPage));
-      setTotalItems(refreshed.total);
-
-      renderIssues(
-        refreshed.data,
-        setIssues,
-        totalPages,
-        currentPage,
-        setCurrentPage,
-        itemsPerPage,
-        refreshed.total
-      );
-    }
+    const data = await fetchIssues();
+    setCurrentPage(1);
+    setIssues(data.data)
+    setTotalPages(Math.ceil(data.total / itemsPerPage));
+    setTotalItems(data.total);
+    renderIssues(issues)
   } else {
     alert("Failed to update todo. Please try again later.");
   }
@@ -182,32 +151,23 @@ async function initForm() {
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const title = document.getElementById("issue-title").value.trim();
+    const description = document.getElementById("issue-description").value.trim();
     const author = document.getElementById("issue-author").value;
     const severity = document.getElementById("issue-severity").value;
 
     if (title) {
-      const newIssue = {
+      handleAddIssue({
         title,
-        description: title,
+        description,
         author,
         severity,
         status: "new",
-      };
-
-      handleAddIssue(newIssue);
+      });
     }
   });
 }
 
-async function renderIssues(
-  issues,
-  setIssues,
-  totalPages,
-  currentPage,
-  setCurrentPage,
-  itemsPerPage,
-  totalItems
-) {
+async function renderIssues(issues) {
   if (totalPages === 0) {
     document.getElementById("pagination").style.display = "none";
     return;
@@ -258,7 +218,7 @@ async function renderIssues(
     };
 
     deleteBtn.onclick = () => {
-      handleDelete(issue._id);
+      deleteIssue(issue._id);
     };
 
     container.appendChild(node);
@@ -306,15 +266,7 @@ function filterSearchAndSortIssues(issues, keyword, status, order) {
   return sortIssuesByTitle(filtered, order);
 }
 
-function setupFilters(
-  issues,
-  setIssues,
-  totalPages,
-  currentPage,
-  setCurrentPage,
-  itemsPerPage,
-  totalItems
-) {
+function setupFilters(issues) {
   const searchInput = document.getElementById("search-input");
   const statusSelect = document.getElementById("status-filter");
   const sortSelect = document.getElementById("sort-order");
@@ -326,16 +278,9 @@ function setupFilters(
     const status = statusSelect.value;
     const order = sortSelect.value;
 
-    const filtered = filterSearchAndSortIssues(issues, keyword, status, order);
-    renderIssues(
-      filtered,
-      setIssues,
-      totalPages,
-      currentPage,
-      setCurrentPage,
-      itemsPerPage,
-      totalItems
-    );
+    const issueFiltered = filterSearchAndSortIssues(issues, keyword, status, order);
+    console.log("issues: ", issueFiltered)
+    renderIssues(issueFiltered);
   };
 
   searchInput.addEventListener("input", applyFilters);
@@ -435,17 +380,15 @@ function goToPage(page, totalPages, setCurrentPage, itemsPerPage) {
 }
 
 // ---------------- API ----------------
-async function fetchIssues(page, limit) {
-  const url = `${API_BASE_URL}?page=${page}&limit=${limit}`;
-
+async function fetchIssues(page = 1, limit = 3) {
   try {
-    const response = await fetch(url);
-    if (!response.ok) {
+    const response = await httpRequest.get({
+      url: `/api/todo?page=${page}&limit=${limit}`
+    })
+    if (!response.isSucess) {
       throw new Error(`HTTP error! Status: ${response.status}`);
     }
-
-    const data = await response.json();
-    return data;
+    return response;
   } catch (error) {
     console.error("Failed to fetch todos:", error);
     return null;
@@ -477,27 +420,15 @@ const setTotalPages = (total) => {
 };
 
 // ---------------- Init ----------------
-fetchIssues(currentPage, itemsPerPage).then((result) => {
-  setIssues(result.data);
-  setTotalPages(Math.ceil(result.total / itemsPerPage));
-  setTotalItems(result.total);
-  initForm();
-  renderIssues(
-    issues,
-    setIssues,
-    totalPages,
-    currentPage,
-    setCurrentPage,
-    itemsPerPage,
-    totalItems
-  );
-  setupFilters(
-    issues,
-    setIssues,
-    totalPages,
-    currentPage,
-    setCurrentPage,
-    itemsPerPage,
-    totalItems
-  );
-});
+async function initializeApp() {
+  const data = await fetchIssues();
+  setIssues(data.data)
+  setTotalPages(Math.ceil(data.total / itemsPerPage));
+  setTotalItems(data.total);
+
+  renderIssues(issues)
+  setupFilters(issues)
+}
+
+initForm();
+initializeApp();
