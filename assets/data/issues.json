@@ -2,29 +2,41 @@
   {
     "id": "1",
     "title": "Fix login bug on mobile",
+    "description": "",
     "author": "Anna",
     "severity": "High",
-    "status": "open"
+    "status": "open",
+    "created_by": "",
+    "updated_by": ""
   },
   {
     "id": "2",
     "title": "Update UI colors for dark mode",
+    "description": "",
     "author": "John",
     "severity": "Low",
-    "status": "closed"
+    "status": "closed",
+    "created_by": "",
+    "updated_by": ""
   },
   {
     "id": "3",
     "title": "Update UI colors for dark mode 2",
+    "description": "",
     "author": "John",
     "severity": "Low",
-    "status": "open"
+    "status": "open",
+    "created_by": "",
+    "updated_by": ""
   },
   {
     "id": "4",
     "title": "Update UI colors for dark mode 3",
+    "description": "",
     "author": "John",
     "severity": "Low",
-    "status": "closed"
+    "status": "closed",
+    "created_by": "",
+    "updated_by": ""
   }
 ]

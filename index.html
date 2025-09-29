@@ -35,7 +35,7 @@
             >
             <select id="status-filter" class="p-2 border rounded mb-4">
               <option value="all">All</option>
-              <option value="open">Open</option>
+              <option value="new">Open</option>
               <option value="closed">Closed</option>
             </select>
           </div>
@@ -51,6 +51,16 @@
             </select>
           </div>
         </div>
+
+        <!-- Clear Fillters button -->
+        <div class="flex justify-end pb-4">
+          <button
+            onclick="clearFilters()"
+            class="bg-gray-400 text-sm text-white px-2 py-1 rounded hover:bg-gray-500"
+          >
+            Clear Fillters
+          </button>
+        </div>
       </div>
 
       <!-- Issues -->
@@ -58,6 +68,7 @@
 
       <!-- Pagination -->
       <div
+        id="pagination"
         class="flex items-center justify-between rounded-xl my-5 shadow border bg-white px-4 py-3 sm:px-6"
       >
         <div class="flex flex-1 justify-between sm:hidden">

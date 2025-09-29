@@ -1,69 +1,30 @@
-const data = [
-  {
-    id: "1",
-    title: "Fix login bug on mobile",
-    author: "Anna",
-    severity: "High",
-    status: "open",
-  },
-  {
-    id: "2",
-    title: "Update UI colors for dark mode",
-    author: "John",
-    severity: "Low",
-    status: "closed",
-  },
-  {
-    id: "3",
-    title: "Update UI colors for dark mode 2",
-    author: "John",
-    severity: "Low",
-    status: "open",
-  },
-  {
-    id: "4",
-    title: "Update UI colors for dark mode 3",
-    author: "John",
-    severity: "Low",
-    status: "closed",
-  },
-];
-const dataPage1 = [
-  {
-    id: "1",
-    title: "Fix login bug on mobile",
-    author: "Anna",
-    severity: "High",
-    status: "open",
-  },
-  {
-    id: "2",
-    title: "Update UI colors for dark mode",
-    author: "John",
-    severity: "Low",
-    status: "closed",
-  },
-  {
-    id: "3",
-    title: "Update UI colors for dark mode 2",
-    author: "John",
-    severity: "Low",
-    status: "open",
-  },
-];
-const dataPage2 = [
-  {
-    id: "4",
-    title: "Update UI colors for dark mode 3",
-    author: "John",
-    severity: "Low",
-    status: "closed",
-  },
-];
+const API_BASE_URL =
+  "https://tony-auth-express-vdee-6j0s-fhovok9bu.vercel.app/api/todo";
 
-function addIssue(issues, issue) {
-  // issues.unshift(issue);
-  return [issue, ...issues];
+async function addIssue(issue) {
+  const url = `${API_BASE_URL}`;
+
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        data: issue,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! Status: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error("Failed to post issue:", error);
+    return null;
+  }
 }
 
 function deleteIssue(issues, id) {
@@ -78,6 +39,7 @@ function toggleIssueStatus(issues, id) {
   );
 }
 
+// ---------------- UI helpers ----------------
 async function loadHTML(id, file) {
   await fetch(file)
     .then((res) => res.text())
@@ -86,7 +48,7 @@ async function loadHTML(id, file) {
     });
 }
 
-async function initForm(currentIssues, setIssues) {
+async function initForm() {
   await loadHTML("form-container", "pages/add-new-issues.html");
   const form = document.getElementById("issue-form");
 
@@ -102,18 +64,46 @@ async function initForm(currentIssues, setIssues) {
         title,
         author,
         severity,
-        status: "open",
+        status: "new",
       };
 
-      const updatedIssues = addIssue(currentIssues(), newIssue);
-      setIssues(updatedIssues);
+      const updatedData = addIssue(newIssue);
+      setCurrentPage(1);
+      updateData(updatedData);
       form.reset();
-      renderIssues(updatedIssues, setIssues);
     }
   });
 }
 
-async function renderIssues(issues, setIssues) {
+function updateData(updatedData) {
+  setIssues(updatedData.data);
+  setTotalPages(Math.ceil(updatedData.total / itemsPerPage));
+  setTotalItems(updatedData.total);
+  renderIssues(
+    updatedData.data,
+    setIssues,
+    totalPages,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage,
+    totalItems
+  );
+}
+
+async function renderIssues(
+  issues,
+  setIssues,
+  totalPages,
+  currentPage,
+  setCurrentPage,
+  itemsPerPage,
+  totalItems
+) {
+  if (totalPages === 0) {
+    document.getElementById("pagination").style.display = "none";
+    return;
+  }
+
   await loadHTML("issues-container", "pages/issue-list.html");
   const container = document.getElementById("issue-list");
   const template = document.getElementById("issue-template");
@@ -122,12 +112,7 @@ async function renderIssues(issues, setIssues) {
 
   container.innerHTML = "";
 
-  const totalItems = issues.length;
-  const totalPages = Math.ceil(totalItems / itemsPerPage);
-  const start = (currentPage - 1) * itemsPerPage;
-  const pageItems = issues.slice(start, start + itemsPerPage);
-
-  pageItems.forEach((issue) => {
+  issues.forEach((issue) => {
     const node = template.content.cloneNode(true);
 
     node.querySelector(".issue-title").textContent = issue.title;
@@ -169,14 +154,15 @@ async function renderIssues(issues, setIssues) {
     };
 
     container.appendChild(node);
-    renderPagination(currentPage, totalPages);
+    renderPagination(
+      currentPage,
+      totalPages,
+      currentPage,
+      setCurrentPage,
+      itemsPerPage,
+      totalItems
+    );
   });
-}
-
-async function fetchIssues() {
-  const response = await fetch("assets/data/issues.json");
-  const data = await response.json();
-  return data;
 }
 
 function sortIssuesByTitle(issues, order) {
@@ -212,7 +198,15 @@ function filterSearchAndSortIssues(issues, keyword, status, order) {
   return sortIssuesByTitle(filtered, order);
 }
 
-function setupFilters(getIssues, setIssues) {
+function setupFilters(
+  issues,
+  setIssues,
+  totalPages,
+  currentPage,
+  setCurrentPage,
+  itemsPerPage,
+  totalItems
+) {
   const searchInput = document.getElementById("search-input");
   const statusSelect = document.getElementById("status-filter");
   const sortSelect = document.getElementById("sort-order");
@@ -224,13 +218,16 @@ function setupFilters(getIssues, setIssues) {
     const status = statusSelect.value;
     const order = sortSelect.value;
 
-    const filtered = filterSearchAndSortIssues(
-      getIssues(),
-      keyword,
-      status,
-      order
+    const filtered = filterSearchAndSortIssues(issues, keyword, status, order);
+    renderIssues(
+      filtered,
+      setIssues,
+      totalPages,
+      currentPage,
+      setCurrentPage,
+      itemsPerPage,
+      totalItems
     );
-    renderIssues(filtered, setIssues);
   };
 
   searchInput.addEventListener("input", applyFilters);
@@ -238,27 +235,55 @@ function setupFilters(getIssues, setIssues) {
   sortSelect.addEventListener("change", applyFilters);
 }
 
-function changePage(direction) {
-  const totalPages = Math.ceil(items.length / itemsPerPage);
-  setCurrentPage(Math.max(1, Math.min(currentPage + direction, totalPages)));
-  renderItems();
+function clearFiltersUI() {
+  // reset input controls
+  const searchInput = document.getElementById("search-input");
+  const statusSelect = document.getElementById("status-filter");
+  const sortSelect = document.getElementById("sort-order");
+
+  if (searchInput) searchInput.value = "";
+  if (statusSelect) statusSelect.value = "all";
+  if (sortSelect) sortSelect.value = "asc";
+
+  filterActive = false;
 }
 
-function renderPagination(currentPage, totalPages) {
+function clearFilters() {
+  clearFiltersUI();
+  renderIssues(
+    issues,
+    setIssues,
+    totalPages,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage,
+    totalItems
+  );
+}
+
+// ---------------- Pagination ----------------
+function renderPagination(
+  currentPage,
+  totalPages,
+  currentPage,
+  setCurrentPage,
+  itemsPerPage,
+  totalItems
+) {
   const container = document.getElementById("pagination-content");
   if (!container) return;
+  const startItem = totalItems === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
+  const endItem =
+    totalItems === 0 ? 0 : Math.min(currentPage * itemsPerPage, totalItems);
 
-  document.getElementById("pagination-start-item").textContent =
-    (currentPage - 1) * itemsPerPage + 1;
-  document.getElementById("pagination-end-item").textContent =
-    (currentPage - 1) * itemsPerPage + 1;
-  document.getElementById("pagination-total-item").textContent =
-    getIssues().length;
+  document.getElementById("pagination-start-item").textContent = startItem;
+  document.getElementById("pagination-end-item").textContent = endItem;
+  document.getElementById("pagination-total-item").textContent = totalItems;
 
   let html = "";
   for (let i = 1; i <= totalPages; i++) {
     html += `
-      <a onclick="goToPage(${i})"
+      <a onclick="goToPage(${i}, ${totalPages}, ${setCurrentPage}, ${itemsPerPage})"
         class="cursor-pointer relative inline-flex items-center px-4 py-2 text-sm font-semibold ${
           i === currentPage
             ? "text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:bg-blue-500 bg-blue-500 z-10"
@@ -272,23 +297,66 @@ function renderPagination(currentPage, totalPages) {
 }
 
 function changePage(offset) {
-  const totalPages = Math.ceil(getIssues().length / itemsPerPage);
-  currentPage = Math.min(Math.max(1, currentPage + offset), totalPages);
-  renderIssues(getIssues(), setIssues);
+  let newPage = Math.min(Math.max(1, currentPage + offset), totalPages);
+  goToPage(newPage, totalPages, setCurrentPage, itemsPerPage);
 }
 
-function goToPage(page) {
-  const totalPages = Math.ceil(getIssues().length / itemsPerPage);
+function goToPage(page, totalPages, setCurrentPage, itemsPerPage) {
+  if (page < 1 || page > totalPages) return;
+  // reset filters when change page
+  clearFilters();
+
   if (page >= 1 && page <= totalPages) {
-    currentPage = page;
-    renderIssues(getIssues(), setIssues);
+    fetchIssues(page, itemsPerPage).then((result) => {
+      setIssues(result.data);
+      setCurrentPage(page);
+      let newtotalPages = Math.ceil(result.total / itemsPerPage);
+      setTotalPages(newtotalPages);
+      initForm(issues, setIssues);
+      renderIssues(
+        result.data,
+        setIssues,
+        newtotalPages,
+        page,
+        setCurrentPage,
+        itemsPerPage,
+        totalItems
+      );
+      setupFilters(
+        result.data,
+        setIssues,
+        newtotalPages,
+        page,
+        setCurrentPage,
+        itemsPerPage,
+        totalItems
+      );
+    });
   }
 }
 
+// ---------------- API ----------------
+async function fetchIssues(page, limit) {
+  const url = `${API_BASE_URL}?page=${page}&limit=${limit}`;
+
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`HTTP error! Status: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error("Failed to fetch todos:", error);
+    return null;
+  }
+}
+
+// ---------------- State ----------------
 // State management
 // let issues = initialIssues;
 let issues = [];
-const getIssues = () => issues;
 const setIssues = (newIssues) => {
   issues = newIssues;
 };
@@ -299,15 +367,38 @@ const setCurrentPage = (newpage) => {
   currentPage = newpage;
 };
 
-let totalPages = 2;
+let totalItems = 0;
+const setTotalItems = (total) => {
+  totalItems = total;
+};
+
+let totalPages = 0;
 const setTotalPages = (total) => {
   totalPages = total;
 };
 
-// Init
-fetchIssues().then((data) => {
-  setIssues(data);
-  initForm(getIssues, setIssues);
-  renderIssues(getIssues(), setIssues);
-  setupFilters(getIssues, setIssues);
+// ---------------- Init ----------------
+fetchIssues(currentPage, itemsPerPage).then((result) => {
+  setIssues(result.data);
+  setTotalPages(Math.ceil(result.total / itemsPerPage));
+  setTotalItems(result.total);
+  initForm();
+  renderIssues(
+    issues,
+    setIssues,
+    totalPages,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage,
+    totalItems
+  );
+  setupFilters(
+    issues,
+    setIssues,
+    totalPages,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage,
+    totalItems
+  );
 });
