@@ -1,5 +1,4 @@
-const API_BASE_URL =
-  "https://tony-auth-express-vdee-6j0s-fhovok9bu.vercel.app/api/todo";
+const API_BASE_URL = "https://tony-auth-express-vdee.vercel.app/api/todo";
 
 async function addIssue(issue) {
   const url = `${API_BASE_URL}`;
@@ -26,17 +25,145 @@ async function addIssue(issue) {
     return null;
   }
 }
+async function handleAddIssue(issueData) {
+  const result = await addIssue(issueData);
 
-function deleteIssue(issues, id) {
-  return issues.filter((issue) => issue.id !== id);
+  if (result && result.isSucess === true) {
+    alert("Add issue successfully!");
+
+    setCurrentPage(1);
+    fetchIssues(currentPage, itemsPerPage).then((result) => {
+      setIssues(result.data);
+      setTotalPages(Math.ceil(result.total / itemsPerPage));
+      setTotalItems(result.total);
+      // Reset form
+      document.getElementById("issue-form").reset();
+      // Render again
+      renderIssues(
+        issues,
+        setIssues,
+        totalPages,
+        currentPage,
+        setCurrentPage,
+        itemsPerPage,
+        totalItems
+      );
+    });
+  } else {
+    alert("Failed to add issue. Try again later.");
+  }
 }
 
-function toggleIssueStatus(issues, id) {
-  return issues.map((issue) =>
-    issue.id === id
-      ? { ...issue, status: issue.status === "open" ? "closed" : "open" }
-      : issue
-  );
+async function deleteIssue(id) {
+  const url = `${API_BASE_URL}/${id}`;
+
+  try {
+    const response = await fetch(url, {
+      method: "DELETE",
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! Status: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error("Failed to delete todo:", error);
+    return null;
+  }
+}
+
+async function handleDelete(id) {
+  const confirmDelete = confirm("Are you sure you want to delete this todo?");
+  if (!confirmDelete) return;
+
+  const result = await deleteIssue(id);
+
+  if (result && result.success === true) {
+    alert("Todo deleted successfully!");
+
+    // Refresh the todo list
+    const refreshed = await fetchIssues(currentPage, itemsPerPage);
+    if (refreshed) {
+      setIssues(refreshed.data);
+      setTotalPages(Math.ceil(refreshed.total / itemsPerPage));
+      setTotalItems(refreshed.total);
+
+      renderIssues(
+        refreshed.data,
+        setIssues,
+        totalPages,
+        currentPage,
+        setCurrentPage,
+        itemsPerPage,
+        refreshed.total
+      );
+    }
+  } else {
+    alert("Failed to delete todo. Please try again later.");
+  }
+}
+
+// function toggleIssueStatus(issues, id) {
+//   return issues.map((issue) =>
+//     issue.id === id
+//       ? { ...issue, status: issue.status === "open" ? "closed" : "open" }
+//       : issue
+//   );
+// }
+async function updateIssue(id, updatedData) {
+  const url = `${API_BASE_URL}/${id}`;
+
+  try {
+    const response = await fetch(url, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        data: updatedData,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! Status: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error("Failed to update todo:", error);
+    return null;
+  }
+}
+
+async function handleUpdate(id, updatedData) {
+  const result = await updateIssue(id, updatedData);
+
+  if (result && result.success === true) {
+    alert("Todo updated successfully!");
+
+    // Refresh the todo list after update
+    const refreshed = await fetchIssues(currentPage, itemsPerPage);
+    if (refreshed) {
+      setIssues(refreshed.data);
+      setTotalPages(Math.ceil(refreshed.total / itemsPerPage));
+      setTotalItems(refreshed.total);
+
+      renderIssues(
+        refreshed.data,
+        setIssues,
+        totalPages,
+        currentPage,
+        setCurrentPage,
+        itemsPerPage,
+        refreshed.total
+      );
+    }
+  } else {
+    alert("Failed to update todo. Please try again later.");
+  }
 }
 
 // ---------------- UI helpers ----------------
@@ -60,34 +187,16 @@ async function initForm() {
 
     if (title) {
       const newIssue = {
-        id: crypto.randomUUID(),
         title,
+        description: title,
         author,
         severity,
         status: "new",
       };
 
-      const updatedData = addIssue(newIssue);
-      setCurrentPage(1);
-      updateData(updatedData);
-      form.reset();
+      handleAddIssue(newIssue);
     }
   });
-}
-
-function updateData(updatedData) {
-  setIssues(updatedData.data);
-  setTotalPages(Math.ceil(updatedData.total / itemsPerPage));
-  setTotalItems(updatedData.total);
-  renderIssues(
-    updatedData.data,
-    setIssues,
-    totalPages,
-    currentPage,
-    setCurrentPage,
-    itemsPerPage,
-    totalItems
-  );
 }
 
 async function renderIssues(
@@ -142,15 +251,14 @@ async function renderIssues(
     }
 
     toggleBtn.onclick = () => {
-      const updated = toggleIssueStatus(issues, issue.id);
-      setIssues(updated);
-      renderIssues(updated, setIssues);
+      handleUpdate(issue._id, {
+        ...issue,
+        status: issue.status === "new" ? "closed" : "new",
+      });
     };
 
     deleteBtn.onclick = () => {
-      const updated = deleteIssue(issues, issue.id);
-      setIssues(updated);
-      renderIssues(updated, setIssues);
+      handleDelete(issue._id);
     };
 
     container.appendChild(node);
@@ -314,15 +422,6 @@ function goToPage(page, totalPages, setCurrentPage, itemsPerPage) {
       setTotalPages(newtotalPages);
       initForm(issues, setIssues);
       renderIssues(
-        result.data,
-        setIssues,
-        newtotalPages,
-        page,
-        setCurrentPage,
-        itemsPerPage,
-        totalItems
-      );
-      setupFilters(
         result.data,
         setIssues,
         newtotalPages,
